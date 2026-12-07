@@ -4,14 +4,27 @@ name: Build SWE MAPPER 9K APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Download project
         uses: actions/checkout@v4
+
+      - name: Extract Android ZIP
+        run: |
+          mkdir -p /tmp/swe
+          unzip -q SWE_MAPPER_9K_Phone_Build.zip -d /tmp/swe
+          PROJECT_DIR=$(dirname "$(find /tmp/swe -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle" -a ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "Android Gradle project not found in ZIP"
+            exit 1
+          fi
+          cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -24,18 +37,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            
 
-      - name: Install SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Build APK
+      - name: Build Android APK
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload APK
+      - name: Upload SWE MAPPER 9K APK
         uses: actions/upload-artifact@v4
         with:
-          name: SWE-MAPPER-9K-debug-apk
+          name: SWE-MAPPER-9K-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
